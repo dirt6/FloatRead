@@ -1,0 +1,25 @@
+<resources>
+    <color name="paper">#1B1814</color>
+    <color name="paper_2">#211D18</color>
+    <color name="page">#1D1A16</color>
+    <color name="surface">#24201A</color>
+    <color name="ink">#ECE5D8</color>
+    <color name="muted">#A69D8C</color>
+    <color name="line">#3A342B</color>
+    <color name="accent">#E08A67</color>
+    <color name="accent_soft">#3D2A22</color>
+    <color name="on_accent">#1B120C</color>
+    <color name="on_badge">#1B120C</color>
+    <color name="doc_bg">#12110F</color>
+    <color name="icon_bg">#1B1814</color>
+    <color name="warn">#E0A35A</color>
+    <color name="type_pdf">#C7654B</color>
+    <color name="type_doc">#577EA6</color>
+    <color name="type_xls">#5E9170</color>
+    <color name="type_ppt">#D19447</color>
+    <color name="type_epub">#A88969</color>
+    <color name="type_txt">#8B8982</color>
+    <color name="type_img">#9878AB</color>
+    <color name="type_other">#8B877F</color>
+    <color name="shadow">#66000000</color>
+</resources>

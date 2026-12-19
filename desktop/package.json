@@ -1,0 +1,16 @@
+{
+  "name": "floatread",
+  "productName": "浮读",
+  "version": "1.0.0",
+  "description": "浮读 · 悬浮文件阅读器",
+  "main": "main.js",
+  "private": true,
+  "license": "MIT",
+  "author": "FloatRead",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}

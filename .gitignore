@@ -1,0 +1,29 @@
+# Android build output / local config
+android/.gradle/
+android/local.properties
+android/keystore.properties
+android/keystore/
+android/build/
+android/app/build/
+*.apk
+*.aab
+
+# Desktop generated / downloaded
+desktop/node_modules/
+desktop/shared/
+desktop/out/
+desktop/dist/
+dist/
+download/
+node_modules/
+tools/electron/
+tools/*.zip
+*.log
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+__pycache__/

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>浮读</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">浮</div>
+        <div>
+          <div class="brand-name">浮读</div>
+          <div class="brand-tag">FloatRead</div>
+        </div>
+      </div>
+      <div class="brand-caption">读完就走，来回自由</div>
+      <nav class="nav" id="nav">
+        <button class="nav-item active" data-tab="library"><span class="nav-mark">书</span><span>书库</span></button>
+        <button class="nav-item" data-tab="transfer"><span class="nav-mark">传</span><span>传输</span></button>
+        <button class="nav-item" data-tab="settings"><span class="nav-mark">设</span><span>设置</span></button>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="side-device" id="sideDevice">—</div>
+        <div class="side-address" id="sideAddress">—</div>
+        <div class="side-version" id="sideVersion">v1.0.0</div>
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <section class="view" id="view-library">
+        <header class="page-head">
+          <div>
+            <h1>书库</h1>
+            <p class="sub">把文件挂在屏幕上</p>
+          </div>
+          <div class="head-actions">
+            <label class="search-field">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.4"/><path d="M15.6 15.6L20.2 20.2"/></svg>
+              <input id="searchInput" type="text" placeholder="搜索书库…" autocomplete="off" spellcheck="false">
+            </label>
+            <button class="btn btn-primary" id="btnImport">＋ 导入文件</button>
+          </div>
+        </header>
+        <div id="continueArea"></div>
+        <div id="libraryBody"></div>
+      </section>
+
+      <section class="view hidden" id="view-transfer">
+        <header class="page-head">
+          <div>
+            <h1>传输</h1>
+            <p class="sub">同一 Wi-Fi，像文件传输助手一样互传</p>
+          </div>
+        </header>
+        <div id="transferBody"></div>
+      </section>
+
+      <section class="view hidden" id="view-settings">
+        <header class="page-head">
+          <div>
+            <h1>设置</h1>
+            <p class="sub">阅读习惯与这台设备</p>
+          </div>
+        </header>
+        <div id="settingsBody"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="drop-overlay hidden" id="dropOverlay">
+    <div class="drop-card">
+      <div class="drop-mark">浮</div>
+      <div class="drop-title">松开鼠标，导入文件</div>
+      <div class="drop-sub">PDF / Word / Excel / PPT / EPUB / TXT / Markdown / 图片</div>
+    </div>
+  </div>
+  <div class="toast-host" id="toastHost"></div>
+  <div id="pairModalRoot"></div>
+  <div id="modalRoot"></div>
+  <script src="app.js"></script>
+</body>
+</html>

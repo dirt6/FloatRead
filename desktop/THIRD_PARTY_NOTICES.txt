@@ -1,0 +1,11 @@
+浮读桌面端使用的开放源代码组件
+
+Electron - MIT License - https://www.electronjs.org/
+pdf.js - Apache License 2.0 - https://github.com/mozilla/pdf.js
+mammoth.js - BSD 2-Clause License - https://github.com/mwilliamson/mammoth.js
+SheetJS Community Edition (xlsx) - Apache License 2.0 - https://sheetjs.com/
+JSZip - MIT License (or GPLv3) - https://github.com/Stuk/jszip
+marked - MIT License - https://github.com/markedjs/marked
+pptx-preview - ISC License - https://www.npmjs.com/package/pptx-preview
+
+本应用中的文件渲染均在本地完成，不会上传文件内容。
