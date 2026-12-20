@@ -45,8 +45,8 @@
 
 发布版本见 [GitHub Releases](https://github.com/dirt6/FloatRead/releases)：
 
-- `FloatRead-1.0.4.apk`：Android 8.0+，自签名 release 构建，安装时允许未知来源。
-- `FloatRead-Windows-x64-1.0.4.zip`：Windows 11 64 位便携版，解压后运行 `FloatRead.exe`。
+- `FloatRead-1.0.5.apk`：Android 8.0+，自签名 release 构建，安装时允许未知来源。
+- `FloatRead-Windows-x64-1.0.5.zip`：Windows 11 64 位便携版，解压后运行 `FloatRead.exe`。
   - 未进行代码签名，首次启动可能出现 SmartScreen 提示（更多信息 → 仍要运行）。
   - 首次启动请允许 Windows 防火墙的「专用网络」，否则手机无法发现电脑。
 

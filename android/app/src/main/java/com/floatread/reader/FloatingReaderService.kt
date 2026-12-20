@@ -256,6 +256,8 @@ class FloatingReaderService : Service() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
+            isFocusable = true
+            isFocusableInTouchMode = true
         }
         webHost.addView(reader)
         webView = reader
@@ -338,6 +340,7 @@ class FloatingReaderService : Service() {
 
     private fun updateSelectionUi() {
         val root = rootView ?: return
+        (root as? OverlayRootLayout)?.suppressActionMode = selectionLocked
         root.findViewById<View>(R.id.floatBtnSelect)?.visibility =
             if (selectionLocked) View.GONE else View.VISIBLE
         root.findViewById<View>(R.id.floatBtnCopy)?.visibility =
@@ -357,9 +360,17 @@ class FloatingReaderService : Service() {
         clearWebInputAndReset()
         applyFocusMode(1)
         try {
-            webView?.requestFocus()
+            webView?.isFocusableInTouchMode = true
+            webView?.requestFocusFromTouch()
         } catch (_: Exception) {
         }
+        mainHandler.postDelayed({
+            if (!selectionLocked) return@postDelayed
+            try {
+                webView?.requestFocusFromTouch()
+            } catch (_: Exception) {
+            }
+        }, 100)
         toast("选字模式：长按选择文字，然后点“复制”")
     }
 

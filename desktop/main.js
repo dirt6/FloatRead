@@ -31,6 +31,7 @@ if (!gotLock) {
   let appInitializing = false;
   let windowConfig = {};
   const readerWindows = new Map();
+  const READER_PIN_LEVEL = process.platform === 'win32' ? 'screen-saver' : 'floating';
   const windowsConfigPath = () => path.join(app.getPath('userData'), 'windows.json');
 
   function readWindowConfig() {
@@ -211,8 +212,7 @@ if (!gotLock) {
 
     const existing = readerWindows.get(fileId);
     if (existing && !existing.isDestroyed()) {
-      existing.setAlwaysOnTop(wantFloat);
-      broadcastReaderPinStates();
+      setReaderPin(existing, wantFloat);
       if (wantFloat) {
         if (existing.isMaximized()) existing.unmaximize();
       } else if (!existing.isMaximized()) {
@@ -221,6 +221,7 @@ if (!gotLock) {
       if (existing.isMinimized()) existing.restore();
       existing.show();
       existing.focus();
+      if (wantFloat) scheduleReassertReaderPins();
       return;
     }
 
@@ -251,7 +252,7 @@ if (!gotLock) {
       },
     });
     if (wantFloat) {
-      try { win.setAlwaysOnTop(true, 'floating'); } catch (err) {}
+      try { win.setAlwaysOnTop(true, READER_PIN_LEVEL); } catch (err) {}
     }
     win.on('page-title-updated', event => {
       event.preventDefault();
@@ -292,10 +293,16 @@ if (!gotLock) {
       readerWindows.delete(fileId);
       sendState();
     });
+    win.on('blur', () => scheduleReassertReaderPins());
     win.once('ready-to-show', () => {
       win.show();
+      win.focus();
       if (!wantFloat) {
         try { win.maximize(); } catch (err) {}
+      }
+      if (wantFloat) {
+        applyReaderTopMost(win, true);
+        scheduleReassertReaderPins();
       }
     });
     win.loadURL(buildReaderUrl(file, wantFloat ? 'float' : 'fullscreen')).catch(err => {
@@ -465,10 +472,34 @@ if (!gotLock) {
     }
   }
 
+  function applyReaderTopMost(win, force = false) {
+    if (!win || win.isDestroyed()) return;
+    try {
+      if (force) win.setAlwaysOnTop(false);
+      win.setAlwaysOnTop(true, READER_PIN_LEVEL);
+      if (typeof win.moveTop === 'function') win.moveTop();
+    } catch (err) {
+      try { win.setAlwaysOnTop(true); } catch (inner) {}
+    }
+  }
+
+  function reassertPinnedReaders() {
+    for (const win of readerWindows.values()) {
+      if (!win || win.isDestroyed() || !win.isAlwaysOnTop() || win.isMinimized()) continue;
+      applyReaderTopMost(win, true);
+    }
+  }
+
+  function scheduleReassertReaderPins() {
+    for (const delay of [0, 90, 320]) {
+      setTimeout(reassertPinnedReaders, delay);
+    }
+  }
+
   function setReaderPin(win, pinned) {
     if (!win || win.isDestroyed()) return false;
     try {
-      if (pinned) win.setAlwaysOnTop(true, 'floating');
+      if (pinned) applyReaderTopMost(win);
       else win.setAlwaysOnTop(false);
     } catch (err) {
       try { win.setAlwaysOnTop(!!pinned); } catch (inner) {}
@@ -538,8 +569,8 @@ if (!gotLock) {
               dialog.showMessageBox({
                 type: 'info',
                 title: '关于浮读',
-                message: '浮读 1.0.0',
-                detail: '把文件挂在屏幕上。\n支持 PDF、DOCX、XLSX/XLS/CSV、PPTX、EPUB、TXT/Markdown 与图片。\n文件只保存在本机，同一 Wi-Fi 下可与手机端互传。',
+                message: '浮读 ' + app.getVersion(),
+                detail: '把文件挂在屏幕上。\n支持 PDF、DOCX、XLSX/XLS/CSV、PPTX、EPUB、TXT/Markdown 与图片。\n支持多条气泡批注和图钉置顶；文件只保存在本机，同一 Wi-Fi 下可与手机端互传。',
                 buttons: ['好'],
               });
             },
@@ -588,7 +619,10 @@ if (!gotLock) {
     mainWindow.once('ready-to-show', () => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
     });
-    mainWindow.on('focus', () => sendState());
+    mainWindow.on('focus', () => {
+      sendState();
+      scheduleReassertReaderPins();
+    });
     mainWindow.on('close', () => {
       saveBounds('main', mainWindow);
       finishPair(false);
