@@ -15,6 +15,7 @@ import android.widget.FrameLayout
 class NotesPanel(
     private val context: Context,
     private val selectionProvider: ((String) -> Unit) -> Unit,
+    private val onVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val view: View = LayoutInflater.from(context).inflate(R.layout.view_notes_panel, null, false)
     private val edit: EditText = view.findViewById(R.id.notesEdit)
@@ -88,6 +89,7 @@ class NotesPanel(
         view.visibility = View.VISIBLE
         view.bringToFront()
         visible = true
+        onVisibilityChanged(true)
         handler.postDelayed({
             edit.requestFocus()
             val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -96,6 +98,7 @@ class NotesPanel(
     }
 
     fun close() {
+        val wasVisible = visible
         saveNow()
         view.visibility = View.GONE
         visible = false
@@ -106,6 +109,7 @@ class NotesPanel(
         } catch (_: Exception) {
         }
         edit.clearFocus()
+        if (wasVisible) onVisibilityChanged(false)
     }
 
     fun saveNow() {

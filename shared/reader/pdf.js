@@ -1,5 +1,6 @@
 /* 浮读 · PDF 查看器（基于 pdf.js PDFViewer 组件） */
 import * as pdfjsLib from './vendor/pdfjs/build/pdf.min.mjs';
+import { installInputFocusBridge } from './focus.js';
 
 window.pdfjsLib = pdfjsLib;
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/build/pdf.worker.min.mjs', import.meta.url).href;
@@ -133,6 +134,7 @@ function openSearch() {
   searchbar.hidden = false;
   searchInput.focus();
   searchInput.select();
+  native('requestInputFocus');
   if (searchInput.value) {
     lastQuery = searchInput.value;
     dispatchFind('', false);
@@ -145,6 +147,7 @@ function closeSearch() {
   searchCount.textContent = '';
   lastQuery = '';
   searchInput.blur();
+  native('releaseInputFocus');
 }
 
 function setupUi() {
@@ -230,6 +233,7 @@ function setupUi() {
 }
 
 async function init() {
+  installInputFocusBridge();
   loading.hidden = false;
   errorBox.hidden = true;
   setupUi();

@@ -27,6 +27,7 @@ class ReaderSession(
     val webView: WebView,
     private val onOpenNotes: (String) -> Unit,
     private val onError: (String) -> Unit,
+    private val onFocusModeChanged: (Int) -> Unit = {},
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val assetLoader: WebViewAssetLoader
@@ -194,6 +195,22 @@ class ReaderSession(
         @JavascriptInterface
         fun onError(message: String) {
             reportError(message)
+        }
+
+        /** 0 = 释放焦点，1 = 为文字选择临时获取焦点，2 = 为输入获取焦点并显示输入法。 */
+        @JavascriptInterface
+        fun requestInputFocus() {
+            mainHandler.post { onFocusModeChanged(2) }
+        }
+
+        @JavascriptInterface
+        fun requestSelectionFocus() {
+            mainHandler.post { onFocusModeChanged(1) }
+        }
+
+        @JavascriptInterface
+        fun releaseInputFocus() {
+            mainHandler.post { onFocusModeChanged(0) }
         }
     }
 }

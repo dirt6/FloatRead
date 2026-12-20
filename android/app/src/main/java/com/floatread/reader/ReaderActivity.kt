@@ -59,7 +59,7 @@ class ReaderActivity : ComponentActivity() {
             onError = { message -> toast("阅读器提示：$message") }
         )
         session = readerSession
-        val panel = NotesPanel(this) { callback -> readerSession.readSelection(callback) }
+        val panel = NotesPanel(this, selectionProvider = { callback -> readerSession.readSelection(callback) })
         notesPanel = panel
         panelRef = panel
         panel.attach(notesHost)

@@ -1,5 +1,7 @@
 /* 浮读 · 文档查看器（DOCX / XLSX / CSV / PPTX / EPUB / TXT / MD / 图片） */
 
+import { installInputFocusBridge } from './focus.js';
+
 const $ = id => document.getElementById(id);
 const content = $('content');
 const scroll = $('scroll');
@@ -320,6 +322,7 @@ function openSearch() {
   searchbar.hidden = false;
   searchInput.focus();
   searchInput.select();
+  native('requestInputFocus');
   if (searchInput.value) runSearch(searchInput.value);
 }
 
@@ -331,6 +334,7 @@ function closeSearch() {
   search.index = -1;
   updateSearchCount();
   searchInput.blur();
+  native('releaseInputFocus');
 }
 
 function bindSearch() {
@@ -781,6 +785,7 @@ async function renderForExt() {
 async function init() {
   loading.hidden = false;
   errorBox.hidden = true;
+  installInputFocusBridge();
   bindZoom();
   bindNotes();
   bindSearch();

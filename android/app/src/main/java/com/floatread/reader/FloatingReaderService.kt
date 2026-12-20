@@ -24,6 +24,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -82,6 +83,7 @@ class FloatingReaderService : Service() {
     private var touchSlop = 0
     private var notificationManager: NotificationManager? = null
     private var foregroundStarted = false
+    private var webFocusMode = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -233,6 +235,7 @@ class FloatingReaderService : Service() {
         val root = inflater.inflate(R.layout.view_floating_reader, null)
         rootView = root
         root.clipToOutline = true
+        (root as? OverlayRootLayout)?.onOutsideTouch = { handleOutsideTouch() }
 
         val title = root.findViewById<TextView>(R.id.floatTitle)
         val titleBar = root.findViewById<View>(R.id.floatTitleBar)
@@ -255,10 +258,15 @@ class FloatingReaderService : Service() {
             context = this,
             webView = reader,
             onOpenNotes = { selection -> toggleNotes(selection) },
-            onError = { message -> toast("阅读器提示：$message") }
+            onError = { message -> toast("阅读器提示：$message") },
+            onFocusModeChanged = { mode -> handleJsFocusMode(mode) }
         )
         session = newSession
-        val panel = NotesPanel(this, selectionProvider = { callback -> newSession.readSelection(callback) })
+        val panel = NotesPanel(
+            this,
+            selectionProvider = { callback -> newSession.readSelection(callback) },
+            onVisibilityChanged = { visible -> handleNotesVisibility(visible) }
+        )
         notesPanel = panel
         panel.attach(webHost)
 
@@ -312,6 +320,122 @@ class FloatingReaderService : Service() {
     private fun toggleNotes(selection: String = "") {
         val file = currentFile ?: return
         notesPanel?.toggle(file.id, selection)
+    }
+
+    private fun handleJsFocusMode(mode: Int) {
+        if (notesPanel?.isOpen() == true) return
+        applyFocusMode(mode)
+    }
+
+    private fun handleNotesVisibility(open: Boolean) {
+        if (open) {
+            webFocusMode = -1
+            setWindowFocusable(true)
+            return
+        }
+        clearWebInputAndReset()
+        applyFocusMode(0)
+    }
+
+    private fun applyFocusMode(mode: Int) {
+        if (!windowAdded) return
+        val params = overlayParams ?: return
+        val currentlyFocusable = (params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0
+        if (mode == 0) {
+            if (!currentlyFocusable && webFocusMode == 0) return
+            setWindowFocusable(false)
+            hideWebIme()
+            try {
+                webView?.clearFocus()
+            } catch (_: Exception) {
+            }
+            webFocusMode = 0
+            return
+        }
+        setWindowFocusable(true)
+        if (mode == 1) {
+            if (currentlyFocusable && webFocusMode == 1) return
+            if (webFocusMode == 2) hideWebIme()
+            webFocusMode = 1
+            // 在系统长按选字真正触发之前先把 WebView 的视图焦点准备好；
+            // 选区出现后不再重复 requestFocus，避免复制菜单闪退。
+            mainHandler.postDelayed({
+                if (windowAdded && webFocusMode == 1 && notesPanel?.isOpen() != true) {
+                    try {
+                        webView?.requestFocus()
+                    } catch (_: Exception) {
+                    }
+                }
+            }, 60)
+            return
+        }
+        webFocusMode = 2
+        mainHandler.postDelayed({ showWebImeIfNeeded() }, 80)
+        mainHandler.postDelayed({ showWebImeIfNeeded() }, 240)
+    }
+
+    private fun setWindowFocusable(focusable: Boolean) {
+        if (!windowAdded) return
+        val root = rootView ?: return
+        val params = overlayParams ?: return
+        val currentlyFocusable = (params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0
+        if (currentlyFocusable == focusable) return
+        params.flags = if (focusable) {
+            params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        } else {
+            params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        }
+        try {
+            windowManager.updateViewLayout(root, params)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun showWebImeIfNeeded() {
+        if (!windowAdded || webFocusMode != 2 || notesPanel?.isOpen() == true) return
+        val wv = webView ?: return
+        try {
+            wv.requestFocus()
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(wv, InputMethodManager.SHOW_IMPLICIT)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun hideWebIme() {
+        val token = webView?.windowToken ?: rootView?.windowToken ?: return
+        try {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.hideSoftInputFromWindow(token, 0)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun clearWebInputAndReset() {
+        try {
+            webView?.evaluateJavascript(
+                "(function(){try{var a=document.activeElement;if(a&&typeof a.blur==='function')a.blur();var s=window.getSelection&&window.getSelection();if(s&&typeof s.removeAllRanges==='function')s.removeAllRanges();if(window.__frResetFocus)window.__frResetFocus();}catch(e){}})()",
+                null
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun resetInputForHide() {
+        clearWebInputAndReset()
+        applyFocusMode(0)
+    }
+
+    private fun handleOutsideTouch() {
+        if (!windowAdded) return
+        val params = overlayParams ?: return
+        if ((params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0) return
+        if (notesPanel?.isOpen() == true) {
+            notesPanel?.close()
+        } else {
+            clearWebInputAndReset()
+            applyFocusMode(0)
+        }
     }
 
     private fun makeDragListener(): View.OnTouchListener {
@@ -410,7 +534,9 @@ class FloatingReaderService : Service() {
             width,
             height,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
         ).apply {
@@ -424,6 +550,7 @@ class FloatingReaderService : Service() {
         try {
             windowManager.addView(root, params)
             windowAdded = true
+            webFocusMode = 0
             minimized = false
             removeBall()
             root.findViewById<TextView>(R.id.floatTitle).text = file.name
@@ -438,6 +565,7 @@ class FloatingReaderService : Service() {
     private fun loadFile(file: DocFile) {
         val s = session ?: return
         notesPanel?.close()
+        applyFocusMode(0)
         loadedFileId = file.id
         try {
             (webView as? WebView)?.onResume()
@@ -459,6 +587,7 @@ class FloatingReaderService : Service() {
         val root = rootView ?: return
         session?.flush()
         notesPanel?.close()
+        resetInputForHide()
         try {
             webView?.onPause()
             webView?.pauseTimers()
