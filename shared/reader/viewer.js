@@ -1,6 +1,7 @@
 /* 浮读 · 文档查看器（DOCX / XLSX / CSV / PPTX / EPUB / TXT / MD / 图片） */
 
 import { installInputFocusBridge } from './focus.js';
+import { initAnnotations, refreshAnnotations } from './annotations.js';
 
 const $ = id => document.getElementById(id);
 const content = $('content');
@@ -161,6 +162,7 @@ function applyZoom(next) {
     const max = scroll.scrollHeight - scroll.clientHeight;
     if (max > 0) scroll.scrollTop = Math.round(max * beforeRatio);
     reportProgress(false);
+    refreshAnnotations();
   });
 }
 
@@ -511,6 +513,7 @@ async function renderSheet() {
       scroll.scrollTop = 0;
       reportProgress(true);
     }
+    refreshAnnotations({ contentChanged: true });
   };
 
   sheetNames.forEach((name, index) => {
@@ -794,6 +797,14 @@ async function init() {
     await renderForExt();
     loading.hidden = true;
     settleThenRestore();
+    initAnnotations({
+      mode: 'text',
+      root: content,
+      getContext: () => {
+        const isSheet = /^(xlsx|xls|xlsm|csv|tsv)$/.test(ext);
+        return isSheet ? { sheet: activeSheet } : null;
+      },
+    });
   } catch (err) {
     fail(err);
   }

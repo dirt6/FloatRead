@@ -1,7 +1,7 @@
 {
   "name": "floatread",
   "productName": "浮读",
-  "version": "1.0.0",
+  "version": "1.0.4",
   "description": "浮读 · 悬浮文件阅读器",
   "main": "main.js",
   "private": true,

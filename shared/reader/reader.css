@@ -421,3 +421,183 @@ html.theme-dark ::highlight(fr-current) { background-color: rgba(224, 138, 103, 
 html.compact .pdfViewer .page { margin: 7px auto; }
 html.theme-dark .pdfViewer .page { box-shadow: 0 1px 7px rgba(0, 0, 0, .55); }
 body.pdf-mode #loading { background: var(--doc-bg); }
+
+/* ---------- 批注气泡 ---------- */
+.fr-annot-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+.fr-annot-bubbles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.fr-annot-bubble {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 22px;
+  padding: 3px;
+  color: #fff;
+  background: var(--accent);
+  border: 1px solid rgba(255, 255, 255, .38);
+  border-radius: 9px;
+  box-shadow: 0 2px 8px rgba(25, 18, 10, .25);
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.fr-annot-bubble[hidden] { display: none; }
+.fr-annot-bubble::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  bottom: -4px;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--accent);
+}
+.fr-annot-bubble svg { width: 16px; height: 16px; }
+.fr-annot-bubble:hover { filter: brightness(1.06); }
+
+.fr-annot-pill {
+  position: absolute;
+  padding: 5px 10px;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  border-radius: 999px;
+  box-shadow: 0 3px 12px rgba(25, 18, 10, .24);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.fr-annot-pill[hidden] { display: none; }
+
+.fr-annot-popover {
+  position: absolute;
+  width: min(300px, calc(100vw - 16px));
+  max-height: min(260px, 45vh);
+  overflow: auto;
+  padding: 10px;
+  color: var(--ink);
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(25, 18, 10, .25);
+  font-size: 13px;
+  pointer-events: auto;
+}
+.fr-annot-popover[hidden] { display: none; }
+.fr-annot-popover-note {
+  max-height: 190px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.fr-annot-popover-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 8px;
+}
+.fr-annot-popover-actions button {
+  padding: 4px 7px;
+  color: var(--accent);
+  background: transparent;
+  border: none;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.fr-annot-popover-actions button:hover { background: var(--accent-soft); }
+
+.fr-annot-composer {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(340px, calc(100vw - 20px));
+  max-height: calc(100vh - 80px);
+  padding: 12px;
+  color: var(--ink);
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 14px 44px rgba(15, 10, 5, .3);
+  font-size: 13px;
+  pointer-events: auto;
+}
+.fr-annot-composer[hidden] { display: none; }
+.fr-annot-composer-head { display: flex; align-items: center; }
+.fr-annot-composer-title {
+  flex: 1 1 auto;
+  font-family: var(--serif-font);
+  font-size: 15px;
+  font-weight: 700;
+}
+.fr-annot-composer-quote {
+  max-height: 72px;
+  overflow: auto;
+  padding: 6px 8px;
+  color: var(--muted);
+  background: var(--surface);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.fr-annot-composer-quote[hidden] { display: none; }
+.fr-annot-composer-error { color: #c0392b; font-size: 12px; }
+.fr-annot-composer-error[hidden] { display: none; }
+.fr-annot-composer-text {
+  min-height: 110px;
+  max-height: 45vh;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font: inherit;
+  line-height: 1.6;
+  outline: none;
+  resize: vertical;
+}
+.fr-annot-composer-text:focus { border-color: var(--accent); }
+.fr-annot-composer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.fr-annot-composer-actions button {
+  padding: 6px 12px;
+  color: var(--ink);
+  background: var(--surface);
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.fr-annot-composer-actions button.primary { color: #fff; background: var(--accent); }
+
+/* 桌面阅读窗工具栏的置顶按钮 */
+#fr-pin-btn.pinned { color: var(--accent); background: var(--accent-soft); }

@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
@@ -38,15 +39,16 @@ data class DocFile(
     val lastOpenedAt: Long,
     val progress: String?,
     val notes: String?,
+    val annotations: String?,
     val sha256: String?,
 ) {
     val storedName: String get() = if (ext.isBlank()) id else "$id.$ext"
-    val hasNotes: Boolean get() = !notes.isNullOrBlank()
+    val hasNotes: Boolean get() = !notes.isNullOrBlank() || !annotations.isNullOrBlank()
 }
 
 data class ProgressInfo(val fraction: Float?, val label: String?)
 
-private class LibraryDb(context: Context) : SQLiteOpenHelper(context, "floatread.db", null, 1) {
+private class LibraryDb(context: Context) : SQLiteOpenHelper(context, "floatread.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """
@@ -59,6 +61,7 @@ private class LibraryDb(context: Context) : SQLiteOpenHelper(context, "floatread
                 last_opened_at INTEGER NOT NULL DEFAULT 0,
                 progress TEXT,
                 notes TEXT,
+                annotations TEXT,
                 sha256 TEXT
             )
             """.trimIndent()
@@ -68,11 +71,15 @@ private class LibraryDb(context: Context) : SQLiteOpenHelper(context, "floatread
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE files ADD COLUMN annotations TEXT")
+        }
     }
 
     private fun Cursor.toDoc(): DocFile {
         val progressIndex = getColumnIndex("progress")
         val notesIndex = getColumnIndex("notes")
+        val annotationsIndex = getColumnIndex("annotations")
         val shaIndex = getColumnIndex("sha256")
         return DocFile(
             id = getString(getColumnIndexOrThrow("id")),
@@ -83,6 +90,7 @@ private class LibraryDb(context: Context) : SQLiteOpenHelper(context, "floatread
             lastOpenedAt = getLong(getColumnIndexOrThrow("last_opened_at")),
             progress = if (progressIndex >= 0 && !isNull(progressIndex)) getString(progressIndex) else null,
             notes = if (notesIndex >= 0 && !isNull(notesIndex)) getString(notesIndex) else null,
+            annotations = if (annotationsIndex >= 0 && !isNull(annotationsIndex)) getString(annotationsIndex) else null,
             sha256 = if (shaIndex >= 0 && !isNull(shaIndex)) getString(shaIndex) else null,
         )
     }
@@ -122,6 +130,7 @@ private class LibraryDb(context: Context) : SQLiteOpenHelper(context, "floatread
             put("last_opened_at", file.lastOpenedAt)
             put("progress", file.progress)
             put("notes", file.notes)
+            put("annotations", file.annotations)
             put("sha256", file.sha256)
         }
         writableDatabase.insertWithOnConflict("files", null, values, SQLiteDatabase.CONFLICT_REPLACE)
@@ -134,6 +143,11 @@ private class LibraryDb(context: Context) : SQLiteOpenHelper(context, "floatread
 
     fun updateNotes(id: String, notes: String) {
         val values = ContentValues().apply { put("notes", notes) }
+        writableDatabase.update("files", values, "id = ?", arrayOf(id))
+    }
+
+    fun updateAnnotations(id: String, annotations: String) {
+        val values = ContentValues().apply { put("annotations", annotations) }
         writableDatabase.update("files", values, "id = ?", arrayOf(id))
     }
 
@@ -287,6 +301,14 @@ object Store {
         scope.launch { withContext(io) { db.updateNotes(id, notes) } }
     }
 
+    fun saveAnnotations(id: String, annotations: String) {
+        scope.launch { withContext(io) { db.updateAnnotations(id, annotations) } }
+    }
+
+    fun saveAnnotationsBlocking(id: String, annotations: String) {
+        runBlocking { withContext(io) { db.updateAnnotations(id, annotations) } }
+    }
+
     fun markOpened(id: String) {
         val now = System.currentTimeMillis()
         prefs.edit().putString(KEY_LAST_ID, id).apply()
@@ -410,6 +432,7 @@ object Store {
                 lastOpenedAt = 0,
                 progress = null,
                 notes = null,
+                annotations = null,
                 sha256 = sha,
             )
             db.insert(doc)
@@ -423,7 +446,12 @@ object Store {
     fun importStreamBlocking(input: InputStream, name: String, mime: String? = null): DocFile =
         runBlocking { withContext(io) { importStream(input, name, mime) } }
 
-    fun mergeReceivedBlocking(id: String, incomingProgress: String?, incomingNotes: String?): DocFile? =
+    fun mergeReceivedBlocking(
+        id: String,
+        incomingProgress: String?,
+        incomingNotes: String?,
+        incomingAnnotations: String? = null,
+    ): DocFile? =
         runBlocking {
             withContext(io) {
                 val current = db.get(id) ?: return@withContext null
@@ -439,9 +467,48 @@ object Store {
                 if (newNotes != null && current.notes.isNullOrBlank()) {
                     db.updateNotes(id, newNotes)
                 }
+                val newAnnotations = incomingAnnotations?.takeIf { it.isNotBlank() }
+                if (newAnnotations != null) {
+                    val merged = mergeAnnotations(current.annotations, newAnnotations)
+                    if (!merged.isNullOrBlank() && merged != current.annotations) {
+                        db.updateAnnotations(id, merged)
+                    }
+                }
                 db.get(id)
             }
         }
+
+    private fun parseAnnotations(value: String?): List<JSONObject> {
+        if (value.isNullOrBlank()) return emptyList()
+        return try {
+            val array = JSONArray(value)
+            (0 until array.length()).mapNotNull { index -> array.optJSONObject(index) }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun mergeAnnotations(current: String?, incoming: String): String? {
+        val merged = LinkedHashMap<String, JSONObject>()
+        parseAnnotations(current).forEach { item ->
+            val id = item.optString("id")
+            if (id.isNotBlank()) merged[id] = item
+        }
+        var changed = false
+        parseAnnotations(incoming).forEach { item ->
+            val id = item.optString("id")
+            if (id.isBlank()) return@forEach
+            val existing = merged[id]
+            if (existing == null || item.optLong("updatedAt", 0L) > existing.optLong("updatedAt", 0L)) {
+                merged[id] = item
+                changed = true
+            }
+        }
+        if (!changed) return current
+        val array = JSONArray()
+        merged.values.sortedBy { it.optLong("createdAt", 0L) }.forEach { array.put(it) }
+        return array.toString()
+    }
 
     private fun progressTimestamp(json: String?): Long {
         if (json.isNullOrBlank()) return 0L

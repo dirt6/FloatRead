@@ -5,6 +5,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -84,6 +86,7 @@ class FloatingReaderService : Service() {
     private var notificationManager: NotificationManager? = null
     private var foregroundStarted = false
     private var webFocusMode = 0
+    private var selectionLocked = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -243,6 +246,9 @@ class FloatingReaderService : Service() {
         val buttonExpand = root.findViewById<View>(R.id.floatBtnExpand)
         val buttonMin = root.findViewById<View>(R.id.floatBtnMin)
         val buttonClose = root.findViewById<View>(R.id.floatBtnClose)
+        val buttonSelect = root.findViewById<View>(R.id.floatBtnSelect)
+        val buttonCopy = root.findViewById<View>(R.id.floatBtnCopy)
+        val buttonDone = root.findViewById<View>(R.id.floatBtnDone)
         val resizeHandle = root.findViewById<View>(R.id.floatResizeHandle)
 
         val reader = WebView(this).apply {
@@ -276,6 +282,10 @@ class FloatingReaderService : Service() {
         buttonExpand.setOnClickListener { expandToFullScreen() }
         buttonMin.setOnClickListener { minimize() }
         buttonClose.setOnClickListener { shutdown() }
+        buttonSelect.setOnClickListener { enterSelectionMode() }
+        buttonCopy.setOnClickListener { copySelection() }
+        buttonDone.setOnClickListener { exitSelectionMode() }
+        updateSelectionUi()
 
         resizeHandle.setOnTouchListener(object : View.OnTouchListener {
             private var downX = 0f
@@ -319,16 +329,88 @@ class FloatingReaderService : Service() {
 
     private fun toggleNotes(selection: String = "") {
         val file = currentFile ?: return
+        if (selectionLocked) {
+            selectionLocked = false
+            updateSelectionUi()
+        }
         notesPanel?.toggle(file.id, selection)
+    }
+
+    private fun updateSelectionUi() {
+        val root = rootView ?: return
+        root.findViewById<View>(R.id.floatBtnSelect)?.visibility =
+            if (selectionLocked) View.GONE else View.VISIBLE
+        root.findViewById<View>(R.id.floatBtnCopy)?.visibility =
+            if (selectionLocked) View.VISIBLE else View.GONE
+        root.findViewById<View>(R.id.floatBtnDone)?.visibility =
+            if (selectionLocked) View.VISIBLE else View.GONE
+    }
+
+    private fun enterSelectionMode() {
+        if (!windowAdded) return
+        if (notesPanel?.isOpen() == true) {
+            toast("请先关闭笔记")
+            return
+        }
+        selectionLocked = true
+        updateSelectionUi()
+        clearWebInputAndReset()
+        applyFocusMode(1)
+        try {
+            webView?.requestFocus()
+        } catch (_: Exception) {
+        }
+        toast("选字模式：长按选择文字，然后点“复制”")
+    }
+
+    private fun exitSelectionMode() {
+        if (!selectionLocked) return
+        selectionLocked = false
+        updateSelectionUi()
+        clearWebInputAndReset()
+        applyFocusMode(0)
+    }
+
+    private fun copySelection() {
+        val s = session ?: return
+        s.readSelection { text ->
+            mainHandler.post {
+                val cleaned = text.replace("\u0000", "")
+                if (cleaned.isBlank()) {
+                    toast("先在页面上长按选中文字")
+                    return@post
+                }
+                try {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("浮读", cleaned))
+                    toast("已复制；点“完成”退出选字模式")
+                } catch (err: Exception) {
+                    toast("复制失败：${err.message}")
+                }
+            }
+        }
     }
 
     private fun handleJsFocusMode(mode: Int) {
         if (notesPanel?.isOpen() == true) return
+        if (mode == 1) return
+        if (selectionLocked) {
+            if (mode == 2) {
+                selectionLocked = false
+                updateSelectionUi()
+                applyFocusMode(2)
+            }
+            return
+        }
         applyFocusMode(mode)
     }
 
     private fun handleNotesVisibility(open: Boolean) {
         if (open) {
+            if (selectionLocked) {
+                selectionLocked = false
+                updateSelectionUi()
+            }
             webFocusMode = -1
             setWindowFocusable(true)
             return
@@ -357,16 +439,6 @@ class FloatingReaderService : Service() {
             if (currentlyFocusable && webFocusMode == 1) return
             if (webFocusMode == 2) hideWebIme()
             webFocusMode = 1
-            // 在系统长按选字真正触发之前先把 WebView 的视图焦点准备好；
-            // 选区出现后不再重复 requestFocus，避免复制菜单闪退。
-            mainHandler.postDelayed({
-                if (windowAdded && webFocusMode == 1 && notesPanel?.isOpen() != true) {
-                    try {
-                        webView?.requestFocus()
-                    } catch (_: Exception) {
-                    }
-                }
-            }, 60)
             return
         }
         webFocusMode = 2
@@ -422,20 +494,25 @@ class FloatingReaderService : Service() {
     }
 
     private fun resetInputForHide() {
+        if (selectionLocked) {
+            selectionLocked = false
+            updateSelectionUi()
+        }
         clearWebInputAndReset()
         applyFocusMode(0)
     }
 
     private fun handleOutsideTouch() {
         if (!windowAdded) return
+        if (selectionLocked) return
         val params = overlayParams ?: return
         if ((params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) != 0) return
         if (notesPanel?.isOpen() == true) {
             notesPanel?.close()
-        } else {
-            clearWebInputAndReset()
-            applyFocusMode(0)
+            return
         }
+        clearWebInputAndReset()
+        applyFocusMode(0)
     }
 
     private fun makeDragListener(): View.OnTouchListener {
@@ -551,6 +628,8 @@ class FloatingReaderService : Service() {
             windowManager.addView(root, params)
             windowAdded = true
             webFocusMode = 0
+            selectionLocked = false
+            updateSelectionUi()
             minimized = false
             removeBall()
             root.findViewById<TextView>(R.id.floatTitle).text = file.name
@@ -565,6 +644,10 @@ class FloatingReaderService : Service() {
     private fun loadFile(file: DocFile) {
         val s = session ?: return
         notesPanel?.close()
+        if (selectionLocked) {
+            selectionLocked = false
+            updateSelectionUi()
+        }
         applyFocusMode(0)
         loadedFileId = file.id
         try {
@@ -709,6 +792,7 @@ class FloatingReaderService : Service() {
         val file = currentFile ?: return
         session?.flush()
         notesPanel?.close()
+        exitSelectionMode()
         val intent = Intent(this, ReaderActivity::class.java).apply {
             putExtra(ReaderActivity.EXTRA_FILE_ID, file.id)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)

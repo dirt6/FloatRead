@@ -1,6 +1,7 @@
 /* 浮读 · PDF 查看器（基于 pdf.js PDFViewer 组件） */
 import * as pdfjsLib from './vendor/pdfjs/build/pdf.min.mjs';
 import { installInputFocusBridge } from './focus.js';
+import { initAnnotations, refreshAnnotations } from './annotations.js';
 
 window.pdfjsLib = pdfjsLib;
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/build/pdf.worker.min.mjs', import.meta.url).href;
@@ -268,6 +269,9 @@ async function init() {
           reportProgress(true);
         });
       }, 60);
+      initAnnotations({ mode: 'pdf' });
+      eventBus.on('pagerendered', () => refreshAnnotations());
+      eventBus.on('scalechanging', () => refreshAnnotations());
     });
 
     eventBus.on('pagechanging', ({ pageNumber }) => {

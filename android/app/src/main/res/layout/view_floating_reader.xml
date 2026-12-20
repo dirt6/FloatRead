@@ -32,6 +32,56 @@
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
+            <TextView
+                android:id="@+id/floatBtnSelect"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:layout_marginEnd="2dp"
+                android:background="@drawable/bg_pill_surface"
+                android:clickable="true"
+                android:focusable="false"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="选字"
+                android:textColor="@color/accent"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/floatBtnCopy"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:layout_marginEnd="2dp"
+                android:background="@drawable/bg_pill_accent"
+                android:clickable="true"
+                android:focusable="false"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="复制"
+                android:textColor="@color/on_accent"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/floatBtnDone"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:layout_marginEnd="2dp"
+                android:background="@drawable/bg_pill_surface"
+                android:clickable="true"
+                android:focusable="false"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="完成"
+                android:textColor="@color/ink"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
             <ImageButton
                 android:id="@+id/floatBtnExpand"
                 android:layout_width="36dp"

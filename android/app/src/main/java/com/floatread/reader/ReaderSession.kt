@@ -197,6 +197,25 @@ class ReaderSession(
             reportError(message)
         }
 
+        @JavascriptInterface
+        fun getAnnotations(): String {
+            val id = fileId ?: return "[]"
+            return try {
+                Store.fileSync(id)?.annotations?.takeIf { it.isNotBlank() } ?: "[]"
+            } catch (_: Exception) {
+                "[]"
+            }
+        }
+
+        @JavascriptInterface
+        fun saveAnnotations(json: String) {
+            val id = fileId ?: return
+            try {
+                Store.saveAnnotationsBlocking(id, json)
+            } catch (_: Exception) {
+            }
+        }
+
         /** 0 = 释放焦点，1 = 为文字选择临时获取焦点，2 = 为输入获取焦点并显示输入法。 */
         @JavascriptInterface
         fun requestInputFocus() {

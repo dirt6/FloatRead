@@ -26,6 +26,33 @@ function timestampOfProgress(progress) {
   }
 }
 
+function mergeAnnotations(currentRaw, incomingRaw) {
+  if (!incomingRaw) return currentRaw;
+  const parse = value => {
+    try {
+      const array = JSON.parse(value || '[]');
+      return Array.isArray(array) ? array : [];
+    } catch {
+      return [];
+    }
+  };
+  const map = new Map();
+  for (const item of parse(currentRaw)) {
+    if (item && typeof item.id === 'string' && item.id) map.set(item.id, item);
+  }
+  let changed = false;
+  for (const item of parse(incomingRaw)) {
+    if (!item || typeof item.id !== 'string' || !item.id) continue;
+    const existing = map.get(item.id);
+    if (!existing || Number(item.updatedAt || 0) > Number(existing.updatedAt || 0)) {
+      map.set(item.id, item);
+      changed = true;
+    }
+  }
+  if (!changed) return currentRaw;
+  return JSON.stringify(Array.from(map.values()).sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0)));
+}
+
 function createLibrary(dataDir) {
   const libraryDir = path.join(dataDir, 'library');
   fs.mkdirSync(libraryDir, { recursive: true });
@@ -184,6 +211,7 @@ function createLibrary(dataDir) {
       lastOpenedAt: 0,
       progress: null,
       notes: null,
+      annotations: null,
       sha256,
       storedName,
     };
@@ -242,7 +270,14 @@ function createLibrary(dataDir) {
     saveSoon();
   }
 
-  function mergeReceived(id, incomingProgress, incomingNotes) {
+  function updateAnnotations(id, annotations) {
+    const file = getFile(id);
+    if (!file) return;
+    file.annotations = String(annotations == null ? '' : annotations);
+    saveSoon();
+  }
+
+  function mergeReceived(id, incomingProgress, incomingNotes, incomingAnnotations) {
     const file = getFile(id);
     if (!file) return null;
     if (incomingProgress) {
@@ -254,6 +289,10 @@ function createLibrary(dataDir) {
     }
     if (incomingNotes && String(incomingNotes).trim() && !(file.notes || '').trim()) {
       file.notes = String(incomingNotes);
+    }
+    if (incomingAnnotations) {
+      const merged = mergeAnnotations(file.annotations, incomingAnnotations);
+      if (merged != null) file.annotations = merged;
     }
     saveSoon();
     return file;
@@ -309,6 +348,7 @@ function createLibrary(dataDir) {
     markOpened,
     updateProgress,
     updateNotes,
+    updateAnnotations,
     mergeReceived,
     deleteFile,
     setDefaultMode,

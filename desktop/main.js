@@ -212,6 +212,7 @@ if (!gotLock) {
     const existing = readerWindows.get(fileId);
     if (existing && !existing.isDestroyed()) {
       existing.setAlwaysOnTop(wantFloat);
+      broadcastReaderPinStates();
       if (wantFloat) {
         if (existing.isMaximized()) existing.unmaximize();
       } else if (!existing.isMaximized()) {
@@ -416,6 +417,24 @@ if (!gotLock) {
       const file = library && library.getFile(String(fileId));
       return file ? (file.notes || '') : '';
     });
+    ipcMain.on('reader:annotations:get', (event, fileId) => {
+      const file = library && library.getFile(String(fileId));
+      event.returnValue = file && file.annotations ? String(file.annotations) : '[]';
+    });
+    ipcMain.on('reader:annotations:save', (event, fileId, json) => {
+      if (!library) return;
+      library.updateAnnotations(String(fileId), String(json == null ? '[]' : json));
+      scheduleState(400);
+    });
+    ipcMain.handle('reader:get-pin', event => {
+      const win = BrowserWindow.fromWebContents(event.sender);
+      return !!(win && !win.isDestroyed() && win.isAlwaysOnTop());
+    });
+    ipcMain.handle('reader:toggle-pin', event => {
+      const win = BrowserWindow.fromWebContents(event.sender);
+      if (!win || win.isDestroyed()) return false;
+      return setReaderPin(win, !win.isAlwaysOnTop());
+    });
     ipcMain.handle('reader:get-selection', async event => {
       try {
         return await event.sender.executeJavaScript(
@@ -434,8 +453,28 @@ if (!gotLock) {
     const isReader = Array.from(readerWindows.values()).includes(win);
     if (!isReader) return;
     const next = !win.isAlwaysOnTop();
-    win.setAlwaysOnTop(next);
+    setReaderPin(win, next);
     sendToast(next ? '已置顶当前阅读窗口（Ctrl+T 再次取消）' : '已取消置顶');
+  }
+
+  function broadcastReaderPinStates() {
+    for (const win of readerWindows.values()) {
+      if (win && !win.isDestroyed()) {
+        try { win.webContents.send('reader:pin-state', win.isAlwaysOnTop()); } catch (err) {}
+      }
+    }
+  }
+
+  function setReaderPin(win, pinned) {
+    if (!win || win.isDestroyed()) return false;
+    try {
+      if (pinned) win.setAlwaysOnTop(true, 'floating');
+      else win.setAlwaysOnTop(false);
+    } catch (err) {
+      try { win.setAlwaysOnTop(!!pinned); } catch (inner) {}
+    }
+    broadcastReaderPinStates();
+    return win.isAlwaysOnTop();
   }
 
   function toggleFullScreenFocused() {

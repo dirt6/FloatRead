@@ -177,6 +177,44 @@ async function toggleNotes() {
   textarea.selectionStart = textarea.selectionEnd = textarea.value.length;
 }
 
+function injectPinButton() {
+  if (document.getElementById('fr-pin-btn')) return;
+  const toolbar = document.querySelector('#toolbar');
+  if (!toolbar) return;
+  const button = document.createElement('button');
+  button.id = 'fr-pin-btn';
+  button.type = 'button';
+  button.className = 'tb-btn fr-pin-btn';
+  button.title = '置顶阅读窗口 (Ctrl+T)';
+  button.setAttribute('aria-label', '置顶阅读窗口');
+  button.setAttribute('aria-pressed', 'false');
+  button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6z"/><path d="M12 14v7"/></svg>';
+  toolbar.appendChild(button);
+
+  const update = pinned => {
+    button.classList.toggle('pinned', !!pinned);
+    button.setAttribute('aria-pressed', pinned ? 'true' : 'false');
+    button.title = pinned ? '取消置顶阅读窗口 (Ctrl+T)' : '置顶阅读窗口 (Ctrl+T)';
+  };
+
+  button.addEventListener('click', async () => {
+    try {
+      const pinned = await ipcRenderer.invoke('reader:toggle-pin');
+      update(pinned);
+    } catch (err) {
+      console.error('切换置顶失败', err);
+    }
+  });
+  ipcRenderer.on('reader:pin-state', (event, pinned) => update(!!pinned));
+  ipcRenderer.invoke('reader:get-pin').then(pinned => update(!!pinned)).catch(() => {});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', injectPinButton, { once: true });
+} else {
+  injectPinButton();
+}
+
 contextBridge.exposeInMainWorld('FloatReadNative', {
   onProgress: data => {
     try { ipcRenderer.send('reader:progress', fileId, String(data || '')); } catch (err) {}
@@ -186,5 +224,17 @@ contextBridge.exposeInMainWorld('FloatReadNative', {
   },
   openNotes: () => {
     toggleNotes().catch(err => console.error('openNotes', err));
+  },
+  getAnnotations: () => {
+    try {
+      return String(ipcRenderer.sendSync('reader:annotations:get', fileId) || '[]');
+    } catch (err) {
+      return '[]';
+    }
+  },
+  saveAnnotations: json => {
+    try {
+      ipcRenderer.send('reader:annotations:save', fileId, String(json || '[]'));
+    } catch (err) {}
   },
 });

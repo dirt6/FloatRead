@@ -123,6 +123,7 @@ object SyncManager {
         val sha256: String?,
         val progress: String?,
         val notes: String?,
+        val annotations: String?,
     )
 
     private data class SendTarget(
@@ -663,6 +664,7 @@ object SyncManager {
             if (!doc.sha256.isNullOrBlank()) put("sha256", doc.sha256)
             if (!doc.progress.isNullOrBlank()) put("progress", doc.progress)
             if (!doc.notes.isNullOrBlank()) put("notes", doc.notes)
+            if (!doc.annotations.isNullOrBlank()) put("annotations", doc.annotations)
         }
         val response = postJson(
             URL("http://${target.host}:${target.port}/api/prepare"),
@@ -736,6 +738,7 @@ object SyncManager {
             sha256 = if (body.has("sha256") && !body.isNull("sha256")) body.optString("sha256") else null,
             progress = if (body.has("progress") && !body.isNull("progress")) body.optString("progress") else null,
             notes = if (body.has("notes") && !body.isNull("notes")) body.optString("notes") else null,
+            annotations = if (body.has("annotations") && !body.isNull("annotations")) body.optString("annotations") else null,
         )
         synchronized(lock) {
             uploads[uploadId] = pending
@@ -810,7 +813,7 @@ object SyncManager {
             val imported = FileInputStream(temp).use { input ->
                 Store.importStreamBlocking(input, displayName, null)
             }
-            Store.mergeReceivedBlocking(imported.id, pending.progress, pending.notes)
+            Store.mergeReceivedBlocking(imported.id, pending.progress, pending.notes, pending.annotations)
             Store.refresh()
             _transfer.value = TransferStatus(peerName, pending.name, "receive", 1f, true)
             response = jsonResponse(

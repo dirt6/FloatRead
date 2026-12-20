@@ -227,7 +227,7 @@ function renderLibrary() {
       <div class="empty">
         <div class="empty-mark">浮</div>
         <h2>把文件交给浮读</h2>
-        <p>把文件拖到这里，或者点击右上角「导入文件」。<br>导入后点一下文件，就能用悬浮小窗阅读，按 Ctrl+T 可以切换窗口置顶。</p>
+        <p>把文件拖到这里，或者点击右上角「导入文件」。<br>导入后点一下文件，就能用悬浮小窗阅读；阅读窗口右上角的钉子（或 Ctrl+T）可以固定/取消置顶。</p>
         <div class="empty-actions">
           <button class="btn btn-primary" data-action="import">导入文件</button>
         </div>
@@ -368,7 +368,7 @@ function renderSettings() {
       <div class="form-label">点击文件时默认</div>
       <label class="radio-row"><input type="radio" name="defaultMode" value="float" ${defaultMode === 'float' ? 'checked' : ''}>悬浮小窗（置顶）</label>
       <label class="radio-row"><input type="radio" name="defaultMode" value="fullscreen" ${defaultMode === 'fullscreen' ? 'checked' : ''}>全屏阅读</label>
-      <p class="note">悬浮小窗会置顶显示，可以拖动、缩放；按 Ctrl+T 切换当前阅读窗口是否置顶，F11 切换全屏。也可以把文件直接拖进窗口导入。</p>
+      <p class="note">悬浮小窗可以拖动、缩放；点阅读窗口工具栏的钉子（或按 Ctrl+T）切换置顶，固定后点击书库主界面也不会被盖下去。F11 切换全屏。也可以把文件直接拖进窗口导入。</p>
     </div>
 
     <div class="card settings-card">

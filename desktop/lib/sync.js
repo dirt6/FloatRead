@@ -424,6 +424,7 @@ function createSync(options) {
       sha256: body.sha256 ? String(body.sha256) : null,
       progress: body.progress != null ? String(body.progress) : null,
       notes: body.notes != null ? String(body.notes) : null,
+      annotations: body.annotations != null ? String(body.annotations) : null,
     });
     sendJson(res, 200, { ok: true, uploadId });
   }
@@ -473,7 +474,7 @@ function createSync(options) {
       const sha = hash.digest('hex');
       if (pending.sha256 && pending.sha256.toLowerCase() !== sha) throw new Error('文件校验失败');
       const imported = await library.importTemp(temp, pending.name, pending.ext);
-      library.mergeReceived(imported.file.id, pending.progress, pending.notes);
+      library.mergeReceived(imported.file.id, pending.progress, pending.notes, pending.annotations);
       library.saveSoon();
       if (onLibraryChanged) onLibraryChanged();
       setTransferStatus(peer, pending.name, 'receive', 1, true);
@@ -716,6 +717,7 @@ function createSync(options) {
           sha256: file.sha256 || undefined,
           progress: file.progress || undefined,
           notes: file.notes || undefined,
+          annotations: file.annotations || undefined,
         }, target.token, 20000);
         const uploadId = prepared.uploadId;
         if (!uploadId) throw new Error('对方没有返回上传编号');
